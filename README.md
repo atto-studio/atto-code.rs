@@ -2,7 +2,11 @@
 
 Headless and terminal coding agent for [Atto Studio](https://github.com/atto-studio).
 
-> Status: documentation/bootstrap only. All capabilities and tests below are proposed requirements, not verified implementations. No release or build instructions exist yet.
+**Rust prototype.** Run `cargo run -- 'sample edit'` for an escaped preview using a scripted local provider. The CLI does not execute commands or change files. The broader capabilities and acceptance criteria below remain design goals.
+
+## Local checks
+
+With stable Rust and Cargo installed, run `cargo test --all-targets` from the repository root. The first build fetches pinned Git dependencies.
 
 ## Scope and ownership
 
