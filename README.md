@@ -11,6 +11,7 @@ Headless and terminal coding agent for [Atto Studio](https://github.com/atto-stu
 - Noninteractive/CI runs fail closed without explicit approval; deterministic exit codes for review/apply outcomes.
 - Cooperative cancellation and credential redaction from output.
 - CLI supports review/apply flows with `--approve`/`--interactive` options.
+- Compatibility `preview` helper from the earlier prototype contract: a bounded in-memory preview that performs no I/O or command execution.
 
 ## Build and test
 

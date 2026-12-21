@@ -33,6 +33,24 @@ pub const MAX_REPLACEMENT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum worktree identifier length.
 pub const MAX_WORKTREE_ID: usize = 64;
 
+/// Maximum sample length accepted by the compatibility preview helper.
+pub const MAX_PREVIEW_BYTES: usize = 4_096;
+
+/// Render a local scripted edit preview without touching files or executing
+/// commands. Retained from the earlier prototype contract; the full workflow is
+/// [`run_task`] plus [`apply_patch`].
+///
+/// # Errors
+///
+/// Returns [`CodeError::ReplacementTooLarge`] when `text` exceeds
+/// [`MAX_PREVIEW_BYTES`]. The preview transforms nothing and performs no I/O.
+pub fn preview(text: String) -> Result<String, CodeError> {
+    if text.len() > MAX_PREVIEW_BYTES {
+        return Err(CodeError::ReplacementTooLarge);
+    }
+    Ok(text)
+}
+
 /// Process exit status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitStatus {

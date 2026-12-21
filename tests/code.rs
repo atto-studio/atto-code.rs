@@ -303,3 +303,15 @@ fn review_contains_no_replacement_secrets() {
     assert!(text.contains("replacement bytes"));
     assert!(!text.contains("sk-abcdefgh12345678"));
 }
+
+#[test]
+fn prototype_preview_rejects_input_over_the_sample_bound() {
+    assert_eq!(
+        atto_code::preview("x".repeat(4_097)),
+        Err(atto_code::CodeError::ReplacementTooLarge)
+    );
+    assert_eq!(
+        atto_code::preview("sample edit".into()),
+        Ok("sample edit".into())
+    );
+}
