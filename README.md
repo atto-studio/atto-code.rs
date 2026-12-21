@@ -2,7 +2,49 @@
 
 Headless and terminal coding agent for [Atto Studio](https://github.com/atto-studio).
 
-> Status: documentation/bootstrap only. All capabilities and tests below are proposed requirements, not verified implementations. No release or build instructions exist yet.
+> Status: local hardened scaffold of the headless coding workflow and `atto-code` CLI, verified against temporary Git repositories. Nothing is published; remote CI and non-host platforms are NOT_EXECUTED.
+
+## Implementation status
+
+- Isolated Git worktrees per task; argv-only `git` invocations.
+- Proposed patches name the expected content digest and are rejected when the file changed underneath them.
+- Noninteractive/CI runs fail closed without explicit approval; deterministic exit codes for review/apply outcomes.
+- Cooperative cancellation and credential redaction from output.
+- CLI supports review/apply flows with `--approve`/`--interactive` options.
+
+## Build and test
+
+Use a current stable Rust toolchain (verified with rustc/cargo 1.98.0):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features
+```
+
+## Verification record
+
+- Date: 2026-12-20
+- Platform: macOS 26.6.2 arm64 (Apple Silicon)
+- Toolchain: rustc 1.98.0 (88d9e12ae 2026-08-18), cargo 1.98.0 (797e8a9bc 2026-08-05)
+- Implementation revision: `9089fa903e3ed83fdb0599e9918c9ea0c2ae57e5` (this README status update is the following documentation-only commit)
+- Source audit: no `LICENSE` file added (licensing pending); `#![forbid(unsafe_code)]`; crate lints deny `clippy::all` and `missing_docs`; shell-interpolation greps clean; `src` has no `unwrap`/`expect` (test code uses `expect` only in tests).
+- Evidence labels: `VERIFIED` = command executed locally with the stated outcome; `FAILED` = executed and failed (none at final verification); `NOT_EXECUTED` = not run or not available.
+
+| Check | Outcome |
+| --- | --- |
+| Formatting: `cargo fmt --all -- --check` | VERIFIED (pass) |
+| Lints: `cargo clippy --all-targets --all-features -- -D warnings` | VERIFIED (pass) |
+| Tests: `cargo test --all-targets --all-features` | VERIFIED (18 (10 in `tests/code.rs`, 8 in `tests/cli.rs`) passed, 0 failed) |
+| GitHub Actions CI on remote runners | NOT_EXECUTED (workflow added; no remote run observed at verification time) |
+| Linux and Windows builds/tests | NOT_EXECUTED (not run) |
+
+## Known limitations and non-claims
+
+- Interactive chat streaming against a live model provider is not implemented; provider adapters belong to `atto-studio-models`.
+- Requires a Git executable in the host environment; only macOS arm64 was exercised.
+- Linux/Windows execution and remote GitHub Actions CI are NOT_EXECUTED.
+
 
 ## Scope and ownership
 
