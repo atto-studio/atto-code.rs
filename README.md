@@ -2,7 +2,7 @@
 
 Headless and terminal coding agent for [Atto Studio](https://github.com/atto-studio).
 
-> Status: local hardened scaffold of the headless coding workflow and `atto-code` CLI, verified against temporary Git repositories. Nothing is published; remote CI and non-host platforms are NOT_EXECUTED.
+> Status: local hardened scaffold of the headless coding workflow and `atto-code` CLI, verified against temporary Git repositories. Nothing is published; Linux CI passed on GitHub Actions; Windows and other non-host platforms are NOT_EXECUTED.
 
 ## Implementation status
 
@@ -37,14 +37,14 @@ cargo test --all-targets --all-features
 | Formatting: `cargo fmt --all -- --check` | VERIFIED (pass) |
 | Lints: `cargo clippy --all-targets --all-features -- -D warnings` | VERIFIED (pass) |
 | Tests: `cargo test --all-targets --all-features` | VERIFIED (19 (11 in `tests/code.rs`, 8 in `tests/cli.rs`) passed, 0 failed) |
-| GitHub Actions CI on remote runners | NOT_EXECUTED (workflow added; no remote run observed at verification time) |
-| Linux and Windows builds/tests | NOT_EXECUTED (not run) |
+| GitHub Actions CI on `ubuntu-latest` | VERIFIED (run 50700503569 passed for revision `0814dcf141ed38cf02b937cee0106bce1ed7cd90`) |
+| Windows builds/tests | NOT_EXECUTED (no Windows runner configured) |
 
 ## Known limitations and non-claims
 
 - Interactive chat streaming against a live model provider is not implemented; provider adapters belong to `atto-studio-models`.
 - Requires a Git executable in the host environment; only macOS arm64 was exercised.
-- Linux/Windows execution and remote GitHub Actions CI are NOT_EXECUTED.
+- Linux CI passed on GitHub Actions; Windows execution is NOT_EXECUTED.
 
 
 ## Scope and ownership
