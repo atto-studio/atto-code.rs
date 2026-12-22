@@ -69,9 +69,7 @@ fn patch_validation_rejects_traversal_and_bad_digests() {
         .validate()
         .is_err());
     assert!(patch("ok.rs", "short", "x").validate().is_err());
-    assert!(patch("ok.rs", &"z".repeat(64), "x")
-        .validate()
-        .is_err());
+    assert!(patch("ok.rs", &"z".repeat(64), "x").validate().is_err());
     assert!(patch("", &"a".repeat(64), "x").validate().is_err());
     // Parse round-trip through JSON.
     let json = serde_json::to_string(&good).expect("serialize");
