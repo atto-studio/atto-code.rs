@@ -1,12 +1,19 @@
 [package]
 name = "atto-code"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
+rust-version = "1.78"
 publish = false
 
-[workspace]
-resolver = "2"
-
 [dependencies]
-atto-harness = { git = "https://github.com/atto-studio/atto-harness.rs.git", rev = "36ec51c1e513bb35d51cc970bd0df821fb1884c9" }
-atto-studio-models = { git = "https://github.com/atto-studio/atto-studio-models.rs.git", rev = "0501311c05dfab57dfebe73fb0b1ea67ccb220d0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "deny"

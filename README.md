@@ -2,11 +2,50 @@
 
 Headless and terminal coding agent for [Atto Studio](https://github.com/atto-studio).
 
-**Rust prototype.** Run `cargo run -- 'sample edit'` for an escaped preview using a scripted local provider. The CLI does not execute commands or change files. The broader capabilities and acceptance criteria below remain design goals.
+> Status: local hardened scaffold of the headless coding workflow and `atto-code` CLI, verified against temporary Git repositories. Nothing is published; Linux CI passed on GitHub Actions; Windows and other non-host platforms are NOT_EXECUTED.
 
-## Local checks
+## Implementation status
 
-With stable Rust and Cargo installed, run `cargo test --all-targets` from the repository root. The first build fetches pinned Git dependencies.
+- Isolated Git worktrees per task; argv-only `git` invocations.
+- Proposed patches name the expected content digest and are rejected when the file changed underneath them.
+- Noninteractive/CI runs fail closed without explicit approval; deterministic exit codes for review/apply outcomes.
+- Cooperative cancellation and credential redaction from output.
+- CLI supports review/apply flows with `--approve`/`--interactive` options.
+- Compatibility `preview` helper from the earlier prototype contract: a bounded in-memory preview that performs no I/O or command execution.
+
+## Build and test
+
+Use a current stable Rust toolchain (verified with rustc/cargo 1.98.0):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features
+```
+
+## Verification record
+
+- Date: 2026-12-20
+- Platform: macOS 26.6.2 arm64 (Apple Silicon)
+- Toolchain: rustc 1.98.0 (88d9e12ae 2026-08-18), cargo 1.98.0 (797e8a9bc 2026-08-05)
+- Implementation revision: `aa7f00c74ba5b32424da7622b5e8484ec8af7332` (this README status update is the following documentation-only commit)
+- Source audit: no `LICENSE` file added (licensing pending); `#![forbid(unsafe_code)]`; crate lints deny `clippy::all` and `missing_docs`; shell-interpolation greps clean; `src` has no `unwrap`/`expect` (test code uses `expect` only in tests).
+- Evidence labels: `VERIFIED` = command executed locally with the stated outcome; `FAILED` = executed and failed (none at final verification); `NOT_EXECUTED` = not run or not available.
+
+| Check | Outcome |
+| --- | --- |
+| Formatting: `cargo fmt --all -- --check` | VERIFIED (pass) |
+| Lints: `cargo clippy --all-targets --all-features -- -D warnings` | VERIFIED (pass) |
+| Tests: `cargo test --all-targets --all-features` | VERIFIED (19 (11 in `tests/code.rs`, 8 in `tests/cli.rs`) passed, 0 failed) |
+| GitHub Actions CI on `ubuntu-latest` | VERIFIED (run 50700503569 passed for revision `0814dcf141ed38cf02b937cee0106bce1ed7cd90`) |
+| Windows builds/tests | NOT_EXECUTED (no Windows runner configured) |
+
+## Known limitations and non-claims
+
+- Interactive chat streaming against a live model provider is not implemented; provider adapters belong to `atto-studio-models`.
+- Requires a Git executable in the host environment; only macOS arm64 was exercised.
+- Linux CI passed on GitHub Actions; Windows execution is NOT_EXECUTED.
+
 
 ## Scope and ownership
 
