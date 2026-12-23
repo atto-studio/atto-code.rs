@@ -36,6 +36,8 @@ fn init_repo(base: &Path) -> Option<PathBuf> {
     }
     git(&repo, &["config", "user.email", "test@example.invalid"]);
     git(&repo, &["config", "user.name", "Atto Test"]);
+    git(&repo, &["config", "core.autocrlf", "false"]);
+    git(&repo, &["config", "core.eol", "lf"]);
     git(&repo, &["add", "."]);
     if !git(&repo, &["commit", "-qm", "initial"]) {
         return None;
