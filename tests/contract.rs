@@ -1,9 +1,11 @@
 //! External contract tests for the `atto-code` library and CLI.
 //!
-//! The library side pins `preview`: one scripted item, one unit of budget,
-//! a 4096-byte ceiling. The CLI side pins the process contract a shell can
-//! rely on: exit codes and stdout/stderr shape.
+//! The library side pins `preview`'s pass-through behavior, its 4096-byte
+//! ceiling, the stable snake_case error codes, and the redaction filter.
+//! The CLI side pins the process contract a shell can rely on: exit codes
+//! and stdout/stderr shape.
 
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn cli(args: &[&str]) -> (i32, String, String) {
@@ -17,6 +19,45 @@ fn cli(args: &[&str]) -> (i32, String, String) {
         String::from_utf8_lossy(&out.stderr).into_owned(),
     )
 }
+
+/// A fresh empty Git repository that removes itself on drop.
+struct TempRepo(PathBuf);
+
+impl TempRepo {
+    fn new(label: &str) -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "atto-code-contract-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("system time after epoch")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&path).expect("create temp repo dir");
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(&path)
+            .args(["init", "-q"])
+            .status()
+            .expect("failed to run git init");
+        assert!(status.success(), "git init failed in {}", path.display());
+        Self(path)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempRepo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Library: preview
+// ---------------------------------------------------------------------------
 
 #[test]
 fn preview_passes_small_text_through() {
@@ -32,7 +73,10 @@ fn preview_accepts_exactly_4096_bytes() {
 #[test]
 fn preview_rejects_4097_bytes() {
     let text = "x".repeat(4097);
-    assert_eq!(atto_code::preview(text), Err(atto_harness::Stop::TooLarge));
+    assert_eq!(
+        atto_code::preview(text),
+        Err(atto_code::CodeError::ReplacementTooLarge)
+    );
 }
 
 #[test]
@@ -41,35 +85,116 @@ fn preview_of_empty_string_is_success() {
     assert_eq!(atto_code::preview(String::new()), Ok(String::new()));
 }
 
+// ---------------------------------------------------------------------------
+// Library: error codes and redaction
+// ---------------------------------------------------------------------------
+
 #[test]
-fn cli_without_argument_exits_two_with_usage() {
-    let (code, stdout, stderr) = cli(&[]);
-    assert_eq!(code, 2);
-    assert!(stdout.is_empty());
-    assert!(stderr.contains("usage"), "stderr must explain usage: {stderr:?}");
+fn error_codes_are_stable_snake_case() {
+    use atto_code::CodeError;
+    assert_eq!(CodeError::NotARepository.code(), "not_a_repository");
+    assert_eq!(CodeError::PatchTooLarge.code(), "patch_too_large");
+    assert_eq!(
+        CodeError::StalePatch {
+            expected: String::new(),
+            actual: String::new(),
+        }
+        .code(),
+        "stale_patch"
+    );
+    // Approval and cancellation map onto their own exit statuses.
+    assert_eq!(
+        CodeError::ApprovalRequired.exit_status(),
+        atto_code::ExitStatus::Denied
+    );
+    assert_eq!(
+        CodeError::Cancelled.exit_status(),
+        atto_code::ExitStatus::Cancelled
+    );
 }
 
 #[test]
-fn cli_prints_preview_on_stdout() {
-    let (code, stdout, stderr) = cli(&["hello"]);
+fn redact_hides_token_shaped_values() {
+    assert_eq!(
+        atto_code::redact("key ghp_abc123XYZ end"),
+        "key [REDACTED] end"
+    );
+    // Plain text without token-shaped values survives untouched.
+    assert_eq!(atto_code::redact("plain text"), "plain text");
+}
+
+// ---------------------------------------------------------------------------
+// CLI: usage, version, unknown commands
+// ---------------------------------------------------------------------------
+
+#[test]
+fn cli_without_argument_exits_64_with_usage() {
+    let (code, stdout, stderr) = cli(&[]);
+    assert_eq!(code, 64);
+    assert!(stdout.is_empty());
+    assert!(
+        stderr.contains("USAGE"),
+        "stderr must explain usage: {stderr:?}"
+    );
+}
+
+#[test]
+fn cli_version_exits_zero() {
+    let (code, stdout, stderr) = cli(&["--version"]);
     assert_eq!(code, 0);
     assert!(stderr.is_empty());
-    assert_eq!(stdout, "Preview \"hello\"\n");
+    assert_eq!(stdout, format!("atto-code {}\n", env!("CARGO_PKG_VERSION")));
 }
 
 #[test]
-fn cli_prints_error_on_stderr_and_exits_one() {
-    let big = "x".repeat(4097);
-    let (code, stdout, stderr) = cli(&[&big]);
+fn cli_unknown_command_exits_64() {
+    let (code, stdout, stderr) = cli(&["bogus"]);
+    assert_eq!(code, 64);
+    assert!(stdout.is_empty());
+    assert!(
+        stderr.contains("unknown command"),
+        "stderr must name the unknown command: {stderr:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// CLI: check
+// ---------------------------------------------------------------------------
+
+#[test]
+fn check_reports_clean_repository() {
+    let repo = TempRepo::new("clean");
+    let (code, stdout, stderr) = cli(&[
+        "check",
+        "--repo",
+        repo.path().to_str().expect("temp path is utf-8"),
+    ]);
+    assert_eq!(code, 0);
+    assert!(stderr.is_empty());
+    assert_eq!(stdout, "clean\n");
+}
+
+#[test]
+fn check_reports_dirty_repository() {
+    let repo = TempRepo::new("dirty");
+    std::fs::write(repo.path().join("untracked.txt"), b"x").expect("write file");
+    let (code, stdout, stderr) = cli(&[
+        "check",
+        "--repo",
+        repo.path().to_str().expect("temp path is utf-8"),
+    ]);
+    assert_eq!(code, 1);
+    assert!(stderr.is_empty());
+    assert_eq!(stdout, "dirty\n");
+}
+
+#[test]
+fn check_missing_repository_exits_one_with_error_code() {
+    let (code, stdout, stderr) = cli(&["check", "--repo", "/atto/no/such/repo"]);
     assert_eq!(code, 1);
     assert!(stdout.is_empty());
-    assert!(stderr.contains("TooLarge"), "stderr must carry the Debug form: {stderr:?}");
-}
-
-#[test]
-fn cli_takes_only_the_first_argument() {
-    // Extra arguments are ignored; the contract is `atto-code <sample-text>`.
-    let (code, stdout, _) = cli(&["first", "second", "third"]);
-    assert_eq!(code, 0);
-    assert_eq!(stdout, "Preview \"first\"\n");
+    assert!(
+        stderr.contains("not_a_repository"),
+        "stderr must carry the stable error code: {stderr:?}"
+    );
 }
