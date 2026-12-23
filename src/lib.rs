@@ -462,16 +462,25 @@ impl Worktree {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|_| CodeError::Io)?;
         }
-        run_git(
-            repo,
-            &[
-                "worktree".into(),
-                "add".into(),
-                "--detach".into(),
-                path.to_string_lossy().into_owned(),
-                "HEAD".into(),
-            ],
-        )?;
+        // Prefer a repo-relative destination: Git for Windows rejects some
+        // absolute Windows paths for nested worktrees. Fall back to the
+        // absolute path if the relative form is refused.
+        let relative = Path::new(".atto-worktrees").join(id);
+        let add = |dest: &str| {
+            run_git(
+                repo,
+                &[
+                    "worktree".into(),
+                    "add".into(),
+                    "--detach".into(),
+                    dest.into(),
+                    "HEAD".into(),
+                ],
+            )
+        };
+        if add(&relative.to_string_lossy()).is_err() {
+            add(&path.to_string_lossy())?;
+        }
         Ok(Self {
             repo: repo.to_path_buf(),
             path,
@@ -480,15 +489,23 @@ impl Worktree {
 
     /// Remove the worktree, discarding its changes.
     pub fn remove(&self) -> Result<(), CodeError> {
-        run_git(
-            &self.repo,
-            &[
-                "worktree".into(),
-                "remove".into(),
-                "--force".into(),
-                self.path.to_string_lossy().into_owned(),
-            ],
-        )?;
+        let remove = |dest: &str| {
+            run_git(
+                &self.repo,
+                &[
+                    "worktree".into(),
+                    "remove".into(),
+                    "--force".into(),
+                    dest.into(),
+                ],
+            )
+        };
+        if let Ok(stripped) = self.path.strip_prefix(&self.repo) {
+            if remove(&stripped.to_string_lossy()).is_ok() {
+                return Ok(());
+            }
+        }
+        remove(&self.path.to_string_lossy())?;
         Ok(())
     }
 }
